@@ -1,0 +1,42 @@
+# Runs the services separately: Postgres, Redis, two sync servers, API and AI worker.
+x-app: &app
+  build: .
+  environment: &env
+    DATABASE_URL: postgres://mirro:mirro@db:5432/mirro
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    EVAL_HOOKS: ${EVAL_HOOKS:-0}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_MODEL: ${LLM_MODEL:-}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_USER: mirro, POSTGRES_PASSWORD: mirro }
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD, pg_isready, -U, mirro], interval: 3s, retries: 20 }
+  redis:
+    image: redis:7
+  sync:
+    <<: *app
+    environment: { <<: *env, SERVICES: sync }
+    deploy: { replicas: 2 }
+  api:
+    <<: *app
+    environment: { <<: *env, SERVICES: api, SYNC_URL: "http://sync:3000", PUBLIC_SYNC_URL: "ws://localhost:3001/sync" }
+    ports: ["3000:3000"]
+  worker:
+    <<: *app
+    environment: { <<: *env, SERVICES: worker, SYNC_URL: "http://sync:3000" }
+  gateway:
+    image: nginx:1.27
+    depends_on: [sync]
+    ports: ["3001:80"]
+    volumes: [./nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+
+volumes:
+  pg:
