@@ -35,13 +35,15 @@ export async function cluster(objects, input) {
     const ch = Math.max(...t.notes.map((n) => n.h))
     const cols = Math.ceil(Math.sqrt(t.notes.length / 2))
     const rows = Math.ceil(t.notes.length / cols)
-    const w = cols * (cw + gap) + gap
-    ops.create.push({ type: 'frame', x, y: startY - 50, w, h: rows * (ch + gap) + 70, text: t.label, z: 1 })
+    const w = Math.max(300, cols * (cw + gap) + gap)
+    ops.create.push({ type: 'frame', x, y: startY - 80, w, h: rows * (ch + gap) + 100, text: t.label, z: 1 })
     t.notes.forEach((n, i) => ops.update.push({ id: n.id, x: x + gap + (i % cols) * (cw + gap), y: startY + Math.floor(i / cols) * (ch + gap) }))
     x += w + 60
   }
   return { ops, message: `Grouped ${notes.length} notes into ${ops.create.length} themes` }
 }
+
+//commend
 
 export async function diagram(_objects, input) {
   if (!input.prompt.trim()) throw new Error('describe the diagram you want')
