@@ -22,15 +22,16 @@ function Login() {
     }
   }
   return (
-    <form className="card" onSubmit={submit}>
-      <h1>Mirro</h1>
+    <div className="login"><form className="card" onSubmit={submit}>
+      <h1><span className="logo" />Mirro</h1>
+      <p className="sub">Brainstorm, plan and design together, in real time.</p>
       {field('email', 'email', 'Email')}
       {register && field('name', 'text', 'Name')}
       {field('password', 'password', 'Password (8+ characters)')}
       {error && <p className="error">{error}</p>}
       <button>{register ? 'Create account' : 'Sign in'}</button>
       <a onClick={() => setRegister(!register)}>{register ? 'I have an account' : 'Create an account'}</a>
-    </form>
+    </form></div>
   )
 }
 
@@ -54,7 +55,7 @@ function Home() {
   const unread = notes.filter((n) => !n.read).length
   return (
     <main>
-      <header><h1>Mirro</h1><button onClick={signOut}>Sign out</button></header>
+      <header><h1><span className="logo" />Mirro</h1><button onClick={signOut}>Sign out</button></header>
       {notes.length > 0 && (
         <section>
           <h2>Notifications {unread > 0 && `(${unread} new)`}</h2>
@@ -65,7 +66,7 @@ function Home() {
       {data.workspaces.map((w) => (
         <section key={w.id}>
           <h2>{w.name} <small>{w.role}</small></h2>
-          {w.boards.map((b) => <a className="row" key={b.id} href={`/board/${b.id}`}>{b.name}</a>)}
+          <div className="grid">{w.boards.map((b) => <a className="row" key={b.id} href={`/board/${b.id}`}>{b.name}</a>)}</div>
           {['owner', 'editor'].includes(w.role) && <button onClick={() => create(`/workspaces/${w.id}/boards`, 'Board')}>New board</button>}
           {w.role === 'owner' && <button onClick={() => invite(w.id)}>Add member</button>}
         </section>
