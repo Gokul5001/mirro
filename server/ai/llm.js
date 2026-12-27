@@ -3,7 +3,7 @@ import { config } from '../config.js'
 
 export async function askJson(system, user) {
   if (!config.llmKey || !config.llmModel) throw new Error('AI is not configured: set LLM_API_KEY and LLM_MODEL')
-  const res = await fetch(`${config.llmBaseUrl}/chat/completions`, {
+  const request = () => fetch(`${config.llmBaseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llmKey}` },
     body: JSON.stringify({
@@ -15,6 +15,13 @@ export async function askJson(system, user) {
     }),
     signal: AbortSignal.timeout(90_000),
   })
+  let res = await request()
+  // free tiers often answer "rate limited" or "overloaded" for a few seconds
+  for (const wait of [2000, 6000]) {
+    if (![429, 500, 502, 503].includes(res.status)) break
+    await new Promise((r) => setTimeout(r, wait))
+    res = await request()
+  }
   if (!res.ok) {
     console.error('llm', res.status, (await res.text()).slice(0, 500))
     throw new Error(`AI provider returned ${res.status}`)

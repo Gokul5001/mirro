@@ -166,8 +166,15 @@ export default function Canvas(props) {
     setEditing(null)
     const [x, y] = world(e)
     undo.stopCapturing()
-    if (tool === 'hand' || s.space || e.button === 1) return (s.drag = { type: 'pan', sx: e.clientX, sy: e.clientY })
+    const pan = () => (s.drag = { type: 'pan', sx: e.clientX, sy: e.clientY })
+    if (s.space || e.button === 1) return pan()
     const target = hit(x, y)
+    // viewers and commenters cannot edit, but can still click an object to read or add comments
+    if (!canEdit) {
+      setSelection(target ? [target.id] : [])
+      return pan()
+    }
+    if (tool === 'hand') return pan()
     if (tool === 'connector') {
       if (target && target.type !== 'connector') s.drag = { type: 'connect', from: target.id, x, y, cx: x, cy: y }
     } else if (tool !== 'select') {

@@ -164,6 +164,8 @@ export function buildApi(app) {
   b.put('/members/:userId', need('owner'), h(async (req) => {
     const { boardId, userId } = req.params
     if (!['editor', 'commenter', 'viewer', 'none'].includes(req.body.role)) throw fail(400, 'invalid role')
+    if (!(await one('select 1 from board_members where board_id=$1 and user_id=$2', [boardId, userId])))
+      throw fail(400, 'this role comes from the workspace; change it with Add member')
     if (req.body.role === 'none') await query('delete from board_members where board_id=$1 and user_id=$2', [boardId, userId])
     else await query('update board_members set role=$3 where board_id=$1 and user_id=$2', [boardId, userId, req.body.role])
     await boards.kick(boardId, userId)
@@ -201,7 +203,7 @@ export function buildApi(app) {
          select user_id from board_members where board_id=$1
          union select m.user_id from workspace_members m join boards bb on bb.workspace_id=m.workspace_id where bb.id=$1)`,
       [req.params.boardId])
-    const mentioned = [...body.matchAll(/@([\w.-]+)/g)].map((m) => m[1].toLowerCase())
+    const mentioned = [...body.matchAll(/@([\p{L}\p{M}\p{N}_.-]+)/gu)].map((m) => m[1].replace(/\.+$/, '').toLowerCase())
     const notify = new Set(members.filter((m) => mentioned.includes(m.name.replace(/\s+/g, '').toLowerCase())).map((m) => m.id))
     if (parent?.author_id) notify.add(parent.author_id)
     notify.delete(req.user.id)

@@ -48,3 +48,35 @@ python3 test/browser.py           # 6 browsers, 2,000 objects (needs Playwright;
 
 Space or Pan tool to move, Ctrl/⌘ + scroll to zoom, double-click to edit text, Ctrl+Z / Ctrl+Shift+Z
 to undo and redo, Delete to remove, Shift-click to multi-select.
+
+## Test logins
+
+Accounts are free to create on the sign-in page. For one board with all four roles (needs `EVAL_HOOKS=1`):
+
+```sh
+curl -X POST https://mirro-anho.onrender.com/api/eval/session
+```
+
+Open `/board/<board_id>?token=<token>` with any of the four tokens, each in its own tab.
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| M1 auth, workspaces, roles, share links | Done |
+| M2 canvas, shapes, connectors, frames, per-user undo/redo | Done |
+| M3 CRDT sync, cursors, offline merge | Done |
+| M4 snapshots, version history and restore | Done |
+| M5 comments, mentions, notifications | Done (polled every 2 s on a board) |
+| M6 cluster, text to diagram, summary | Done |
+| G1 PNG/SVG/PDF export, templates | Done |
+| G2 2,000 objects | Done (viewport culling) |
+| Bonus: voice to sticky | Done, in browsers with speech recognition |
+| Bonus: design critique | Done |
+| Bonus: 2 sync instances over Redis | In `docker-compose.yml`; the live deployment runs one instance |
+
+## AI usage log
+
+- Claude: helped write and review the code and tests, and fixed bugs found in review (commenter object
+  selection, AI results overlapping content, diagram arrows crossing nodes).
+- The deployed AI facilitator calls an OpenAI-compatible model set by `LLM_MODEL`.

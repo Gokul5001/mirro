@@ -5,7 +5,7 @@ import * as Y from 'yjs'
 import { createHmac } from 'node:crypto'
 import { config } from './config.js'
 import { one } from './db.js'
-import { getRoom } from './rooms.js'
+import { getRoom, publishKick } from './rooms.js'
 import { disconnectUser } from './sync.js'
 import { createObject, updateObject, deleteObjects, replaceAll, applyOps, revertOps, listObjects, objectsOf } from '../shared/model.js'
 
@@ -63,6 +63,7 @@ export const local = {
   },
   async kick(boardId, userId) {
     disconnectUser(boardId, userId)
+    publishKick(boardId, userId)
     return true
   },
 }

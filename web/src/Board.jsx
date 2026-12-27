@@ -42,6 +42,7 @@ function Board({ me, board, config }) {
   const [panel, setPanel] = useState(null)
   const [comments, setComments] = useState([])
   const [jobs, setJobs] = useState([])
+  const [unread, setUnread] = useState(0)
   const view = useRef({ x: 0, y: 0, scale: 1 })
   const myJobs = useRef([])
   const canEdit = board.role === 'owner' || board.role === 'editor'
@@ -73,6 +74,8 @@ function Board({ me, board, config }) {
       const [c, j] = await Promise.all([api('GET', `/boards/${board.id}/comments`), api('GET', `/boards/${board.id}/ai`)])
       setComments(c.comments)
       setJobs(j.jobs)
+      const n = await api('GET', '/notifications')
+      setUnread(n.notifications.filter((x) => !x.read).length)
     } catch {}
   }
   useEffect(() => {
@@ -80,6 +83,20 @@ function Board({ me, board, config }) {
     const t = setInterval(refresh, 2000)
     return () => clearInterval(t)
   }, [board.id])
+
+  const shown = useRef(new Set())
+  useEffect(() => {
+    const done = jobs.filter((j) => j.status === 'done' && j.kind !== 'critique' && !shown.current.has(j.id) && myJobs.current.some((m) => m.id === j.id))
+    if (!done.length || !session) return
+    done.forEach((j) => shown.current.add(j.id))
+    const all = [...objectsOf(session.doc)].map(([id, m]) => toPlain(id, m)).filter((o) => o.type !== 'connector')
+    if (!all.length) return
+    const x = Math.min(...all.map((o) => o.x)), y = Math.min(...all.map((o) => o.y))
+    const w = Math.max(...all.map((o) => o.x + o.w)) - x, h = Math.max(...all.map((o) => o.y + o.h)) - y
+    const scale = Math.max(0.05, Math.min(1, (innerWidth - 400) / w, (innerHeight - 200) / h))
+    Object.assign(view.current, { scale, x: 40 - x * scale, y: 40 - y * scale })
+    setSelection([])
+  }, [jobs])
 
   if (!session) return null
   const { doc, provider, undo } = session
@@ -140,7 +157,7 @@ function Board({ me, board, config }) {
   return (
     <div className="board">
       <header>
-        <a href="/">← Boards</a>
+        <a href="/">← Boards{unread > 0 && ` (🔔 ${unread})`}</a>
         <b>{board.name}</b>
         <span className={`pill ${status}`}>{status === 'connected' ? 'Live' : 'Offline, changes saved here'}</span>
         <span className="pill">{board.role}</span>

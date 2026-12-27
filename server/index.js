@@ -1,5 +1,6 @@
 // One codebase, three services. SERVICES=api,sync,worker (default: all in one process).
 import express from 'express'
+import compression from 'compression'
 import http from 'node:http'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { startWorker } from './ai/worker.js'
 await initDb()
 const app = express()
 app.disable('x-powered-by')
+app.use(compression())
 const server = http.createServer(app)
 app.get('/healthz', (_req, res) => res.send('ok'))
 
@@ -37,6 +39,7 @@ if (config.services.includes('api')) {
   buildApi(app)
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web/dist')
   if (existsSync(dist)) {
+    app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' })) // file names are hashed
     app.use(express.static(dist))
     app.use((req, res, next) => (req.method === 'GET' ? res.sendFile(path.join(dist, 'index.html')) : next()))
   }

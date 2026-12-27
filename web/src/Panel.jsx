@@ -113,7 +113,7 @@ function Share({ board }) {
         <div className="item" key={m.id}>
           {m.name} <small>{m.email}</small>
           {m.role === 'owner' ? <div>owner</div> : (
-            <select value={m.role} onChange={(e) => api('PUT', `/boards/${board.id}/members/${m.id}`, { role: e.target.value }).then(() => setMembers(members.map((x) => (x.id === m.id ? { ...x, role: e.target.value } : x))))}>
+            <select value={m.role} onChange={(e) => api('PUT', `/boards/${board.id}/members/${m.id}`, { role: e.target.value }).then(() => setMembers(members.map((x) => (x.id === m.id ? { ...x, role: e.target.value } : x))), (err) => alert(err.message))}>
               <option>editor</option><option>commenter</option><option>viewer</option><option value="none">remove</option>
             </select>
           )}

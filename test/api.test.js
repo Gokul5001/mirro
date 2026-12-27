@@ -125,6 +125,16 @@ test('AI edit lands on the board and can be undone without losing later edits', 
   assert.equal((await job('summary')).status, 'done')
 })
 
+test('AI results do not cover existing objects', async () => {
+  const before = await objects()
+  assert.equal((await job('diagram', { prompt: 'url shortener', at: { x: 0, y: 0 } })).status, 'done')
+  const old = new Set(before.map((o) => o.id))
+  const added = (await objects()).filter((o) => !old.has(o.id) && o.type !== 'connector')
+  for (const a of added)
+    for (const b of before.filter((o) => o.type !== 'connector'))
+      assert.ok(a.x >= b.x + b.w || a.x + a.w <= b.x || a.y >= b.y + b.h || a.y + a.h <= b.y)
+})
+
 test('mentions create notifications', async () => {
   const me = (await call('GET', '/me', s.editor_token)).body
   assert.equal((await call('POST', `/boards/${s.board_id}/comments`, s.viewer_token, { body: 'x' })).status, 403)

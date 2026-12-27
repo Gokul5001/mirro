@@ -8,6 +8,15 @@ const describe = (objects) =>
   objects.filter((o) => o.text || o.type === 'connector').slice(0, 400)
     .map((o) => JSON.stringify({ id: o.id, type: o.type, text: o.text.slice(0, 300), ...(o.from && { from: o.from, to: o.to }) })).join('\n')
 
+// AI results must not land on top of what is already there. Keep the wanted position if the
+// area is free, otherwise move the whole result below the existing content.
+function freeSpot(objects, at, w, h) {
+  const boxes = objects.filter((o) => o.type !== 'connector')
+  const taken = boxes.some((o) => at.x < o.x + o.w && at.x + w > o.x && at.y < o.y + o.h && at.y + h > o.y)
+  if (!taken) return at
+  return { x: Math.min(...boxes.map((o) => o.x)), y: Math.max(...boxes.map((o) => o.y + o.h)) + 80 }
+}
+
 // Canned replies for automated tests only (LLM_MOCK=1).
 const MOCK = {
   cluster: (notes) => ({ themes: [{ label: 'Theme A', ids: notes.filter((_, i) => i % 2 === 0).map((n) => n.id) }, { label: 'Theme B', ids: notes.filter((_, i) => i % 2).map((n) => n.id) }] }),
@@ -43,8 +52,6 @@ export async function cluster(objects, input) {
   return { ops, message: `Grouped ${notes.length} notes into ${ops.create.length} themes` }
 }
 
-//commend
-
 export async function diagram(_objects, input) {
   if (!input.prompt.trim()) throw new Error('describe the diagram you want')
   const out = config.llmMock ? MOCK.diagram() : await askJson(
@@ -59,14 +66,29 @@ export async function diagram(_objects, input) {
   for (let pass = 0; pass < nodes.length; pass++)
     for (const e of edges) if (level.get(e.to) <= level.get(e.from) && level.get(e.from) + 1 < nodes.length) level.set(e.to, level.get(e.from) + 1)
   const columns = [...new Set(level.values())].sort((a, b) => a - b)
-  const used = {}
+  const column = new Map(nodes.map((n) => [n.key, columns.indexOf(level.get(n.key))]))
+  const rowOf = new Map()
+  const taken = new Set()
+  for (const n of [...nodes].sort((a, b) => column.get(a.key) - column.get(b.key))) {
+    const col = column.get(n.key)
+    // an arrow that skips columns in one row would run through the node in between
+    const blocked = (row) => edges.some((e) => e.to === n.key && rowOf.get(e.from) === row &&
+      Array.from({ length: Math.max(0, col - column.get(e.from) - 1) }, (_, i) => column.get(e.from) + 1 + i).some((c) => taken.has(`${c}:${row}`)))
+    let row = 0
+    while (taken.has(`${col}:${row}`) || blocked(row)) row++
+    rowOf.set(n.key, row)
+    taken.add(`${col}:${row}`)
+  }
+  const width = (columns.length - 1) * 300 + 180
+  const height = Math.max(...rowOf.values()) * 150 + 90
+  const at = freeSpot(_objects, input.at, width, height)
   const ids = new Map()
   const create = nodes.map((n) => {
-    const col = columns.indexOf(level.get(n.key))
-    const row = (used[col] = (used[col] ?? -1) + 1)
+    const col = column.get(n.key)
+    const row = rowOf.get(n.key)
     const id = randomUUID()
     ids.set(n.key, id)
-    return { id, type: n.shape === 'ellipse' ? 'ellipse' : 'rect', x: input.at.x + col * 300, y: input.at.y + row * 150, w: 180, h: 90, text: String(n.label || n.key) }
+    return { id, type: n.shape === 'ellipse' ? 'ellipse' : 'rect', x: at.x + col * 300, y: at.y + row * 150, w: 180, h: 90, text: String(n.label || n.key) }
   })
   for (const e of edges) create.push({ type: 'connector', from: ids.get(e.from), to: ids.get(e.to), text: String(e.label || '') })
   return { ops: { create }, message: `Drew ${nodes.length} components` }
@@ -76,10 +98,12 @@ export async function summary(objects, input) {
   const source = describe(objects)
   if (!source) throw new Error('the board has no text to summarise')
   const out = config.llmMock ? MOCK.summary() : await askJson(
-    'Summarise this whiteboard. Shape: {"summary":"3-5 sentences","actions":["action item, with owner if the board names one"]}', source)
+    'Summarise this whiteboard. Shape: {"summary":"3-5 sentences","actions":["action item, with owner if the board names one"]}. Give 2 to 6 concrete actions: include those written on the board, and propose a next step for each problem or risk it raises. Use an empty list only if the board raises nothing to act on. Do not invent owners.', source)
   const actions = list(out.actions).map((a) => `☐ ${a}`)
   const text = `Summary\n${out.summary}\n\nAction items\n${actions.join('\n') || 'None found'}`
-  return { ops: { create: [{ type: 'sticky', x: input.at.x, y: input.at.y, w: 420, h: 140 + actions.length * 36 + Math.ceil(String(out.summary).length / 50) * 20, color: '#e9d5ff', text }] }, message: 'Summary added to the board' }
+  const h = 140 + actions.length * 36 + Math.ceil(String(out.summary).length / 50) * 20
+  const at = freeSpot(objects, input.at, 420, h)
+  return { ops: { create: [{ type: 'sticky', x: at.x, y: at.y, w: 420, h, color: '#e9d5ff', text }] }, message: 'Summary added to the board' }
 }
 
 export async function critique(objects) {

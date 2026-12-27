@@ -5,7 +5,7 @@ import * as awarenessProtocol from 'y-protocols/awareness'
 import * as encoding from 'lib0/encoding'
 import * as decoding from 'lib0/decoding'
 import { userFromToken, boardRole, canWrite } from './auth.js'
-import { getRoom, send, MSG_SYNC, MSG_AWARENESS } from './rooms.js'
+import { getRoom, send, onKick, MSG_SYNC, MSG_AWARENESS } from './rooms.js'
 
 const sockets = new Set()
 
@@ -15,6 +15,7 @@ export function disconnectUser(boardId, userId) {
 }
 
 export function attachSync(server) {
+  onKick(disconnectUser) // role changes made on another sync instance
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 })
 
   server.on('upgrade', async (req, socket, head) => {

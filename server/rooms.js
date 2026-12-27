@@ -20,6 +20,9 @@ const COMPACT_AFTER = 200
 const AUTO_VERSION_MS = 5 * 60_000
 const rooms = new Map() // boardId -> Promise<Room>
 const INSTANCE = randomUUID()
+let onPeerKick = () => {}
+export const onKick = (fn) => (onPeerKick = fn)
+export const publishKick = (boardId, userId) => publish(boardId, 'kick', Buffer.from(userId))
 
 // Optional Redis pub/sub so several sync instances share the same boards.
 let pub, sub
@@ -29,12 +32,14 @@ export async function initRedis() {
   sub = new Redis(config.redisUrl)
   await sub.psubscribe('board:*')
   sub.on('pmessageBuffer', async (_p, channel, raw) => {
-    const room = await rooms.get(channel.toString().slice(6))
+    const boardId = channel.toString().slice(6)
+    const room = await rooms.get(boardId)
     if (!room) return
     const dec = decoding.createDecoder(raw)
     if (decoding.readVarString(dec) === INSTANCE) return
     const kind = decoding.readVarString(dec)
     const data = decoding.readVarUint8Array(dec)
+    if (kind === 'kick') onPeerKick(boardId, Buffer.from(data).toString())
     if (kind === 'update') Y.applyUpdate(room.doc, data, 'redis')
     if (kind === 'awareness') awarenessProtocol.applyAwarenessUpdate(room.awareness, data, 'redis')
     // a peer just loaded this board: send what it may be missing
